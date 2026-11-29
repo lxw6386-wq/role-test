@@ -21,4 +21,10 @@ public interface FolderConstant {
      * 目录最大层级（需求：目录最多支持创建三级）
      */
     int MAX_LEVEL = 3;
+
+    /**
+     * 资产类型：MODEL-模型, TABLE-物理表, METRIC-指标
+     */
+    java.util.Set<String> RESOURCE_TYPES =
+            new java.util.HashSet<>(java.util.Arrays.asList("MODEL", "TABLE", "METRIC"));
 }

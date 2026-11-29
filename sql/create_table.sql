@@ -40,11 +40,13 @@ CREATE TABLE IF NOT EXISTS `portal_asset_folder` (
 
 -- 资产-目录归属表（本地登记表：一个资产只能挂一个目录）
 -- 用于解决：接口查出的外部资产(resource_id+type) 挂在本地哪个目录(folder_id)下
--- 约定：每个资产在本表最多一行；folder_id=0 表示"未分类"；
---      拖拽换目录 = UPDATE folder_id（单归属由唯一键 uk_space_asset 在数据库层兜底）
+-- 约定：仅登记"已挂入自定义目录"的资产，每个资产最多一行；
+--      拖入目录 = INSERT；换目录 = UPDATE folder_id；移出目录 = DELETE；
+--      "全部分类"与"未分类"不落表（未分类 = 无本表记录，前端用外部全量数据做差集）；
+--      folder_id 不存 0（单归属由唯一键 uk_space_asset 在数据库层兜底）
 CREATE TABLE IF NOT EXISTS `portal_asset_folder_rel` (
     `id` BIGINT NOT NULL AUTO_INCREMENT COMMENT '主键ID',
-    `folder_id` BIGINT NOT NULL DEFAULT 0 COMMENT '本地目录ID，0=未分类',
+    `folder_id` BIGINT NOT NULL COMMENT '本地目录ID',
     `resource_id` VARCHAR(100) NOT NULL COMMENT '外部资产ID',
     `resource_type` VARCHAR(64) NOT NULL COMMENT '资产类型：MODEL-模型, TABLE-物理表, METRIC-指标',
     `resource_name` VARCHAR(255) NOT NULL COMMENT '资产名称（冗余存储方便展示）',
