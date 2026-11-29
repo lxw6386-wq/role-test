@@ -4,9 +4,9 @@ import com.baomidou.mybatisplus.core.mapper.BaseMapper;
 import com.yupi.springbootinit.model.entity.PortalAssetFolderRel;
 
 /**
- * 资产-目录关联映射数据库操作
+ * 资产-目录归属数据库操作
  *
- * @author Gemini CLI
+ * @author LIANGXUANWEI
  */
 public interface PortalAssetFolderRelMapper extends BaseMapper<PortalAssetFolderRel> {
 

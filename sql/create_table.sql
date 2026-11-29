@@ -19,8 +19,11 @@ create table if not exists demo
     isDelete   tinyint  default 0                 not null comment '是否删除'
 ) comment '示例表' collate = utf8mb4_unicode_ci;
 
--- 空间目录表（支持3层目录树）
-CREATE TABLE IF NOT EXISTS `portal_folder` (
+-- 资产目录树表（支持3层目录树）
+-- 注意：生产库已有 portal_folder（角色文件夹表，portal_role.folder_id 关联），与本表无关；
+-- 若沿用 portal_folder 同名建表，CREATE TABLE IF NOT EXISTS 会因表已存在静默跳过，
+-- 导致 level/parent_id 等新结构建不出来，故资产目录树命名为 portal_asset_folder
+CREATE TABLE IF NOT EXISTS `portal_asset_folder` (
     `id` BIGINT NOT NULL AUTO_INCREMENT COMMENT '主键ID',
     `name` VARCHAR(128) NOT NULL COMMENT '目录名称',
     `parent_id` BIGINT DEFAULT 0 COMMENT '父目录ID，0为根目录',
@@ -33,13 +36,15 @@ CREATE TABLE IF NOT EXISTS `portal_folder` (
     `updated_time` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '修改时间',
     PRIMARY KEY (`id`),
     INDEX `idx_space_parent` (`space_code`, `parent_id`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='空间目录树表';
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='资产目录树表';
 
--- 资产-目录关联映射表（本地索引，用于管理全部分类外的自定义分类）
+-- 资产-目录归属表（本地登记表：一个资产只能挂一个目录）
 -- 用于解决：接口查出的外部资产(resource_id+type) 挂在本地哪个目录(folder_id)下
+-- 约定：每个资产在本表最多一行；folder_id=0 表示"未分类"；
+--      拖拽换目录 = UPDATE folder_id（单归属由唯一键 uk_space_asset 在数据库层兜底）
 CREATE TABLE IF NOT EXISTS `portal_asset_folder_rel` (
     `id` BIGINT NOT NULL AUTO_INCREMENT COMMENT '主键ID',
-    `folder_id` BIGINT NOT NULL COMMENT '本地目录ID',
+    `folder_id` BIGINT NOT NULL DEFAULT 0 COMMENT '本地目录ID，0=未分类',
     `resource_id` VARCHAR(100) NOT NULL COMMENT '外部资产ID',
     `resource_type` VARCHAR(64) NOT NULL COMMENT '资产类型：MODEL-模型, TABLE-物理表, METRIC-指标',
     `resource_name` VARCHAR(255) NOT NULL COMMENT '资产名称（冗余存储方便展示）',
@@ -47,9 +52,10 @@ CREATE TABLE IF NOT EXISTS `portal_asset_folder_rel` (
     `created_by` VARCHAR(100) DEFAULT NULL COMMENT '创建人',
     `created_time` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
     PRIMARY KEY (`id`),
-    UNIQUE KEY `uk_asset_folder` (`folder_id`, `resource_type`, `resource_id`),
+    UNIQUE KEY `uk_space_asset` (`space_code`, `resource_type`, `resource_id`),
+    INDEX `idx_folder` (`folder_id`),
     INDEX `idx_resource_lookup` (`resource_type`, `resource_id`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='资产-目录关联映射表';
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='资产-目录归属表';
 
 -- 空间角色表（增加类型区分与父子关系）
 CREATE TABLE IF NOT EXISTS `portal_role` (
@@ -59,7 +65,7 @@ CREATE TABLE IF NOT EXISTS `portal_role` (
     `type` TINYINT NOT NULL DEFAULT 2 COMMENT '角色类型：1-管理角色, 2-查看角色',
     `parent_role_id` BIGINT DEFAULT 0 COMMENT '父角色ID（用于分级管理与权限向下委派）',
     `space_code` VARCHAR(64) NOT NULL COMMENT '所属空间编码',
-    `folder_id` BIGINT DEFAULT 0 COMMENT '所属目录ID',
+    `folder_id` BIGINT DEFAULT 0 COMMENT '所属角色文件夹ID（关联生产已有 portal_folder 角色文件夹表，注意不是资产目录树 portal_asset_folder）',
     `description` VARCHAR(256) DEFAULT NULL COMMENT '角色描述',
     `created_by` VARCHAR(100) DEFAULT NULL COMMENT '创建人',
     `created_time` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
@@ -75,8 +81,8 @@ CREATE TABLE IF NOT EXISTS `portal_role_resource` (
     `id` BIGINT NOT NULL AUTO_INCREMENT COMMENT '主键ID',
     `role_id` BIGINT NOT NULL COMMENT '本地角色ID',
     `space_code` VARCHAR(64) NOT NULL COMMENT '空间编码',
-    `resource_type` VARCHAR(64) NOT NULL COMMENT '资源类型：MODEL/TABLE/METRIC/FOLDER',
-    `resource_id` VARCHAR(100) NOT NULL COMMENT '资源ID（若是FOLDER存目录ID，若是资产存外部ID）',
+    `resource_type` VARCHAR(64) NOT NULL COMMENT '资源类型：MODEL/TABLE/METRIC（快照式授权，选目录时逐资产插入）；FOLDER为整目录动态授权，预留暂不使用',
+    `resource_id` VARCHAR(100) NOT NULL COMMENT '资源ID（若是FOLDER存portal_asset_folder.id，若是资产存外部ID）',
     `resource_name` VARCHAR(255) NOT NULL COMMENT '资源名称（本地展示用）',
     `created_by` VARCHAR(100) DEFAULT NULL COMMENT '创建人',
     `created_time` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
